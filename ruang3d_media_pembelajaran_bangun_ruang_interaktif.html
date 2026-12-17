@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruang3D — Media Pembelajaran Bangun Ruang Interaktif</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .canvas-container {
+      touch-action: none;
+      cursor: grab;
+    }
+    .canvas-container:active {
+      cursor: grabbing;
+    }
+    input[type="range"] {
+      accent-color: #4f46e5;
+    }
+    .net-part {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .net-part:hover {
+      filter: brightness(0.92);
+      transform-origin: center;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="box" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">Ruang3D</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block mt-0.5">Media Pembelajaran Bangun Ruang</p>
+        </div>
+      </div>
+
+      <!-- Mode Tabs -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 overflow-x-auto no-scrollbar" aria-label="Navigasi Utama">
+        <button type="button" data-tab="explore" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap bg-white text-indigo-600 shadow-sm">
+          <i data-lucide="cuboid" class="w-4 h-4"></i>
+          <span>Eksplorasi 3D</span>
+        </button>
+        <button type="button" data-tab="nets" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap text-slate-600 hover:text-slate-900">
+          <i data-lucide="grid" class="w-4 h-4"></i>
+          <span>Jaring-Jaring</span>
+        </button>
+        <button type="button" data-tab="quiz" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap text-slate-600 hover:text-slate-900">
+          <i data-lucide="award" class="w-4 h-4"></i>
+          <span>Kuis</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Shape Selector Bar (visible on Explore & Nets) -->
+  <div id="shape-selector-bar" class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar" id="shape-pills">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- TAB 1: EKSPLORASI 3D & RUMUS -->
+    <section id="tab-explore" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left: 3D Interactive Canvas -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+            <div>
+              <span id="shape-category-badge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 mb-0.5">Bangun Ruang Sisi Datar</span>
+              <h2 id="shape-title" class="text-lg font-bold text-slate-900">Kubus</h2>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-autorotate" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors flex items-center gap-1" title="Putar Otomatis">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Putar Otomatis</span>
+              </button>
+              <button type="button" id="btn-viewmode" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1" title="Ubah Tampilan">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                <span id="viewmode-label">Solid</span>
+              </button>
+              <button type="button" id="btn-resetcam" class="p-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors" title="Reset Kamera">
+                <i data-lucide="focus" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-72 sm:h-96 bg-gradient-to-b from-slate-900 to-slate-800 canvas-container" id="three-container">
+            <!-- Three.js Canvas mounts here -->
+            <div class="absolute bottom-3 left-3 pointer-events-none bg-slate-950/60 backdrop-blur-sm text-slate-200 text-[11px] px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+              <i data-lucide="move" class="w-3.5 h-3.5 text-indigo-400"></i>
+              <span>Geser untuk memutar • Scroll untuk zoom</span>
+            </div>
+            <div class="absolute bottom-3 right-3 flex items-center gap-1">
+              <button type="button" id="btn-zoom-in" class="w-8 h-8 rounded-lg bg-slate-950/70 hover:bg-slate-900 text-white flex items-center justify-center border border-slate-700 transition-colors" aria-label="Perbesar">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="btn-zoom-out" class="w-8 h-8 rounded-lg bg-slate-950/70 hover:bg-slate-900 text-white flex items-center justify-center border border-slate-700 transition-colors" aria-label="Perkecil">
+                <i data-lucide="minus" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Element Summary -->
+          <div class="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 bg-white text-center py-3">
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Sisi</p>
+              <p id="stat-faces" class="text-lg font-bold text-slate-900 mt-0.5">6</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Rusuk</p>
+              <p id="stat-edges" class="text-lg font-bold text-slate-900 mt-0.5">12</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Titik Sudut</p>
+              <p id="stat-vertices" class="text-lg font-bold text-slate-900 mt-0.5">8</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Interactive Calculator & Formulas -->
+        <div class="lg:col-span-5 space-y-5">
+
+          <!-- Dimension Controls -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-indigo-600"></i>
+                Atur Ukuran (cm)
+              </h3>
+              <div id="pi-selector-wrap" class="hidden items-center gap-1.5 text-xs">
+                <span class="text-slate-500 font-medium">Nilai &pi;:</span>
+                <select id="pi-select" class="border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="3.14">3,14</option>
+                  <option value="22/7">22/7</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="sliders-container" class="space-y-3.5">
+              <!-- Populated dynamically by JS -->
+            </div>
+
+            <div id="derived-info" class="hidden pt-2 border-t border-slate-100 text-xs text-slate-600 flex items-center justify-between">
+              <!-- e.g. Garis pelukis / Tinggi sisi tegak -->
+            </div>
+          </div>
+
+          <!-- Calculation Results & Step-by-Step -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="calculator" class="w-4 h-4 text-indigo-600"></i>
+              Hasil Perhitungan &amp; Rumus
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                <p class="text-xs font-semibold text-indigo-700">Volume (V)</p>
+                <p id="res-volume" class="text-2xl font-extrabold text-indigo-950 mt-1">125 cm&sup3;</p>
+                <p id="formula-volume" class="text-xs font-mono text-indigo-700/90 mt-1.5">V = s &times; s &times; s</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                <p class="text-xs font-semibold text-emerald-700">Luas Permukaan (L)</p>
+                <p id="res-area" class="text-2xl font-extrabold text-emerald-950 mt-1">150 cm&sup2;</p>
+                <p id="formula-area" class="text-xs font-mono text-emerald-700/90 mt-1.5">L = 6 &times; s&sup2;</p>
+              </div>
+            </div>
+
+            <!-- Step-by-step box -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2">
+              <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">Langkah Penyelesaian</p>
+              <div id="step-volume" class="text-xs text-slate-700 leading-relaxed"></div>
+              <div id="step-area" class="text-xs text-slate-700 leading-relaxed pt-1.5 border-t border-slate-200/70"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: JARING-JARING & UNSUR -->
+    <section id="tab-nets" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Interactive 2D Net SVG -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 id="net-title" class="text-lg font-bold text-slate-900">Jaring-Jaring Kubus</h2>
+              <p class="text-xs text-slate-500">Klik atau arahkan kursor ke bagian jaring-jaring untuk melihat keterangannya.</p>
+            </div>
+            <span id="net-part-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+              Pilih bagian jaring-jaring
+            </span>
+          </div>
+
+          <div id="net-svg-container" class="w-full h-72 sm:h-96 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-center p-4 overflow-hidden">
+            <!-- SVG Net populated by JS -->
+          </div>
+        </div>
+
+        <!-- Properties & Real-Life Examples -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="list-checks" class="w-4 h-4 text-indigo-600"></i>
+              Sifat-Sifat &amp; Unsur
+            </h3>
+            <p id="shape-desc" class="text-sm text-slate-600 leading-relaxed"></p>
+            <ul id="shape-properties" class="space-y-2 text-sm text-slate-700 pt-1">
+              <!-- Populated by JS -->
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+              Contoh di Kehidupan Sehari-Hari
+            </h3>
+            <div id="shape-examples" class="grid grid-cols-2 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 3: KUIS INTERAKTIF -->
+    <section id="tab-quiz" class="hidden max-w-3xl mx-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Quiz Header -->
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Kuis Pemahaman Bangun Ruang</h2>
+            <p class="text-xs text-slate-500">Uji kemampuanmu menghitung volume, luas permukaan, dan mengenali sifat bangun.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-[11px] font-semibold text-slate-500 uppercase">Skor</p>
+            <p id="quiz-score-badge" class="text-lg font-extrabold text-indigo-600">0 / 8</p>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-1.5 bg-slate-100">
+          <div id="quiz-progress" class="h-full bg-indigo-600 transition-all duration-300" style="width: 12.5%;"></div>
+        </div>
+
+        <!-- Active Question View -->
+        <div id="quiz-active" class="p-6 space-y-5">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span id="quiz-q-num">Soal 1 dari 8</span>
+            <span id="quiz-q-topic" class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">Kubus</span>
+          </div>
+
+          <p id="quiz-question" class="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed"></p>
+
+          <div id="quiz-options" class="space-y-2.5">
+            <!-- Options populated by JS -->
+          </div>
+
+          <!-- Feedback Box -->
+          <div id="quiz-feedback" class="hidden rounded-xl p-4 text-sm space-y-1.5">
+            <p id="quiz-feedback-title" class="font-bold flex items-center gap-1.5"></p>
+            <p id="quiz-feedback-exp" class="text-xs sm:text-sm leading-relaxed"></p>
+          </div>
+
+          <div class="flex justify-end pt-2">
+            <button type="button" id="btn-next-q" class="hidden px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors items-center gap-2">
+              <span>Soal Berikutnya</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quiz Result View -->
+        <div id="quiz-result" class="hidden p-8 text-center space-y-5">
+          <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+            <i data-lucide="trophy" class="w-8 h-8"></i>
+          </div>
+          <div>
+            <h3 class="text-2xl font-extrabold text-slate-900" id="quiz-final-title">Hebat!</h3>
+            <p class="text-sm text-slate-600 mt-1" id="quiz-final-sub"></p>
+          </div>
+          <div class="inline-flex items-center gap-6 px-6 py-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div>
+              <p class="text-xs text-slate-500 font-medium">Jawaban Benar</p>
+              <p id="quiz-final-correct" class="text-2xl font-extrabold text-emerald-600">0</p>
+            </div>
+            <div class="h-8 w-px bg-slate-200"></div>
+            <div>
+              <p class="text-xs text-slate-500 font-medium">Nilai Akhir</p>
+              <p id="quiz-final-percent" class="text-2xl font-extrabold text-indigo-600">0%</p>
+            </div>
+          </div>
+          <div>
+            <button type="button" id="btn-restart-quiz" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors inline-flex items-center gap-2">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Ulangi Kuis</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // DATA MODEL BANGUN RUANG
+    // ==========================================
+    const SHAPES = {
+      kubus: {
+        id: 'kubus',
+        name: 'Kubus',
+        category: 'Bangun Ruang Sisi Datar',
+        color: 0x4f46e5,
+        faces: 6,
+        edges: 12,
+        vertices: 8,
+        usesPi: false,
+        params: [
+          { key: 's', label: 'Panjang Rusuk (s)', min: 2, max: 20, step: 1, val: 5 }
+        ],
+        formulaV: 'V = s × s × s = s³',
+        formulaL: 'L = 6 × s²',
+        desc: 'Kubus adalah bangun ruang tiga dimensi yang dibatasi oleh enam bidang sisi yang kongruen berbentuk bujur sangkar (persegi).',
+        properties: [
+          'Memiliki 6 sisi berbentuk persegi yang sama luas.',
+          'Memiliki 12 rusuk yang sama panjang.',
+          'Memiliki 8 titik sudut siku-siku (90°).',
+          'Memiliki 12 diagonal sisi dan 4 diagonal ruang.'
+        ],
+        examples: [
+          { icon: '🎲', name: 'Dadu Permainan' },
+          { icon: '🧊', name: 'Es Batu Kotak' },
+          { icon: '📦', name: 'Kardus Kubus' },
+          { icon: '🧩', name: 'Kubus Rubik' }
+        ],
+        calc: (p) => {
+          const s = p.s;
+          const v = Math.pow(s, 3);
+          const l = 6 * s * s;
+          return {
+            v, l,
+            stepV: `V = ${s} × ${s} × ${s} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = 6 × (${s} × ${s}) = 6 × ${s * s} = <strong>${formatNum(l)} cm²</strong>`,
+            extra: null
+          };
+        }
+      },
+      balok: {
+        id: 'balok',
+        name: 'Balok',
+        category: 'Bangun Ruang Sisi Datar',
+        color: 0x0ea5e9,
+        faces: 6,
+        edges: 12,
+        vertices: 8,
+        usesPi: false,
+        params: [
+          { key: 'p', label: 'Panjang (p)', min: 2, max: 20, step: 1, val: 8 },
+          { key: 'l', label: 'Lebar (l)', min: 2, max: 20, step: 1, val: 5 },
+          { key: 't', label: 'Tinggi (t)', min: 2, max: 20, step: 1, val: 4 }
+        ],
+        formulaV: 'V = p × l × t',
+        formulaL: 'L = 2 × (p·l + p·t + l·t)',
+        desc: 'Balok adalah bangun ruang tiga dimensi yang dibentuk oleh tiga pasang persegi atau persegi panjang, dengan paling tidak satu pasang di antaranya berukuran berbeda.',
+        properties: [
+          'Memiliki 6 sisi berbentuk persegi panjang (3 pasang sejajar & sama luas).',
+          'Memiliki 12 rusuk (4 panjang, 4 lebar, 4 tinggi).',
+          'Memiliki 8 titik sudut siku-siku.'
+        ],
+        examples: [
+          { icon: '🧱', name: 'Batu Bata' },
+          { icon: '📘', name: 'Buku Tebal' },
+          { icon: '📦', name: 'Kotak Sepatu' },
+          { icon: '🚌', name: 'Akuarium' }
+        ],
+        calc: (p) => {
+          const { p: pj, l: lb, t: tg } = p;
+          const v = pj * lb * tg;
+          const pl = pj * lb, pt = pj * tg, lt = lb * tg;
+          const l = 2 * (pl + pt + lt);
+          return {
+            v, l,
+            stepV: `V = ${pj} × ${lb} × ${tg} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = 2 × (${pl} + ${pt} + ${lt}) = 2 × ${pl + pt + lt} = <strong>${formatNum(l)} cm²</strong>`,
+            extra: null
+          };
+        }
+      },
+      tabung: {
+        id: 'tabung',
+        name: 'Tabung',
+        category: 'Bangun Ruang Sisi Lengkung',
+        color: 0x10b981,
+        faces: 3,
+        edges: 2,
+        vertices: 0,
+        usesPi: true,
+        params: [
+          { key: 'r', label: 'Jari-jari Alas (r)', min: 2, max: 15, step: 1, val: 7 },
+          { key: 't', label: 'Tinggi Tabung (t)', min: 2, max: 20, step: 1, val: 10 }
+        ],
+        formulaV: 'V = π × r² × t',
+        formulaL: 'L = 2 × π × r × (r + t)',
+        desc: 'Tabung (silinder) adalah bangun ruang tiga dimensi yang dibentuk oleh dua buah lingkaran identik yang sejajar dan sebuah persegi panjang yang mengelilingi kedua lingkaran tersebut.',
+        properties: [
+          'Memiliki 3 sisi: alas lingkaran, tutup lingkaran, dan selimut lengkung.',
+          'Memiliki 2 rusuk lengkung yang mengelilingi alas dan tutup.',
+          'Tidak memiliki titik sudut.'
+        ],
+        examples: [
+          { icon: '🥫', name: 'Kaleng Minuman' },
+          { icon: '🛢️', name: 'Drum Minyak' },
+          { icon: '🔋', name: 'Baterai' },
+          { icon: '🥤', name: 'Gelas Silinder' }
+        ],
+        calc: (p, piVal, piLabel) => {
+          const { r, t } = p;
+          const v = piVal * r * r * t;
+          const l = 2 * piVal * r * (r + t);
+          return {
+            v, l,
+            stepV: `V = ${piLabel} × ${r}² × ${t} = ${piLabel} × ${r * r} × ${t} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = 2 × ${piLabel} × ${r} × (${r} + ${t}) = 2 × ${piLabel} × ${r} × ${r + t} = <strong>${formatNum(l)} cm²</strong>`,
+            extra: null
+          };
+        }
+      },
+      kerucut: {
+        id: 'kerucut',
+        name: 'Kerucut',
+        category: 'Bangun Ruang Sisi Lengkung',
+        color: 0xf59e0b,
+        faces: 2,
+        edges: 1,
+        vertices: 1,
+        usesPi: true,
+        params: [
+          { key: 'r', label: 'Jari-jari Alas (r)', min: 2, max: 15, step: 1, val: 6 },
+          { key: 't', label: 'Tinggi Kerucut (t)', min: 3, max: 20, step: 1, val: 8 }
+        ],
+        formulaV: 'V = ⅓ × π × r² × t',
+        formulaL: 'L = π × r × (r + s)',
+        desc: 'Kerucut adalah bangun ruang sisi lengkung yang menyerupai limas segi-n beraturan dengan bidang alas berbentuk lingkaran dan meruncing ke satu titik puncak.',
+        properties: [
+          'Memiliki 2 sisi: 1 alas berbentuk lingkaran dan 1 selimut melengkung.',
+          'Memiliki 1 rusuk lengkung pada bagian alas.',
+          'Memiliki 1 titik puncak (titik sudut).',
+          'Memiliki garis pelukis (s) dengan rumus s = √(r² + t²).'
+        ],
+        examples: [
+          { icon: '🎉', name: 'Topi Ulang Tahun' },
+          { icon: '🍦', name: 'Cone Es Krim' },
+          { icon: '🚧', name: 'Kerucut Lalu Lintas' },
+          { icon: '⛺', name: 'Tenda Kerucut' }
+        ],
+        calc: (p, piVal, piLabel) => {
+          const { r, t } = p;
+          const s = Math.sqrt(r * r + t * t);
+          const v = (1 / 3) * piVal * r * r * t;
+          const l = piVal * r * (r + s);
+          return {
+            v, l,
+            stepV: `V = ⅓ × ${piLabel} × ${r}² × ${t} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = ${piLabel} × ${r} × (${r} + ${formatNum(s)}) = <strong>${formatNum(l)} cm²</strong>`,
+            extra: `Garis pelukis (s) = √(${r}² + ${t}²) = <strong>${formatNum(s)} cm</strong>`
+          };
+        }
+      },
+      limas: {
+        id: 'limas',
+        name: 'Limas Segiempat',
+        category: 'Bangun Ruang Sisi Datar',
+        color: 0xec4899,
+        faces: 5,
+        edges: 8,
+        vertices: 5,
+        usesPi: false,
+        params: [
+          { key: 's', label: 'Sisi Alas Persegi (s)', min: 2, max: 20, step: 1, val: 6 },
+          { key: 't', label: 'Tinggi Limas (t)', min: 3, max: 20, step: 1, val: 4 }
+        ],
+        formulaV: 'V = ⅓ × s² × t',
+        formulaL: 'L = s² + 4 × (½ × s × t_sisi)',
+        desc: 'Limas segiempat adalah bangun ruang yang dibatasi oleh alas berbentuk segiempat (persegi) dan empat sisi tegak berbentuk segitiga yang bertemu di satu titik puncak.',
+        properties: [
+          'Memiliki 5 sisi: 1 alas persegi dan 4 sisi tegak berbentuk segitiga.',
+          'Memiliki 8 rusuk (4 rusuk alas dan 4 rusuk tegak).',
+          'Memiliki 5 titik sudut (4 di alas dan 1 titik puncak).'
+        ],
+        examples: [
+          { icon: '🏜️', name: 'Piramida Mesir' },
+          { icon: '⛺', name: 'Tenda Kemah' },
+          { icon: '🏛️', name: 'Atap Rumah Limas' },
+          { icon: '💎', name: 'Hiasan Kristal' }
+        ],
+        calc: (p) => {
+          const { s, t } = p;
+          const ts = Math.sqrt(Math.pow(s / 2, 2) + t * t);
+          const luasAlas = s * s;
+          const luasSegitiga = 0.5 * s * ts;
+          const v = (1 / 3) * luasAlas * t;
+          const l = luasAlas + 4 * luasSegitiga;
+          return {
+            v, l,
+            stepV: `V = ⅓ × (${s} × ${s}) × ${t} = ⅓ × ${luasAlas} × ${t} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = ${luasAlas} + 4 × (½ × ${s} × ${formatNum(ts)}) = ${luasAlas} + ${formatNum(4 * luasSegitiga)} = <strong>${formatNum(l)} cm²</strong>`,
+            extra: `Tinggi sisi tegak = √((${s}/2)² + ${t}²) = <strong>${formatNum(ts)} cm</strong>`
+          };
+        }
+      },
+      bola: {
+        id: 'bola',
+        name: 'Bola',
+        category: 'Bangun Ruang Sisi Lengkung',
+        color: 0x8b5cf6,
+        faces: 1,
+        edges: 0,
+        vertices: 0,
+        usesPi: true,
+        params: [
+          { key: 'r', label: 'Jari-jari Bola (r)', min: 2, max: 18, step: 1, val: 7 }
+        ],
+        formulaV: 'V = 4/3 × π × r³',
+        formulaL: 'L = 4 × π × r²',
+        desc: 'Bola adalah bangun ruang tiga dimensi yang dibentuk oleh tak hingga lingkaran berjari-jari sama panjang dan berpusat pada satu titik yang sama.',
+        properties: [
+          'Memiliki 1 sisi lengkung yang menutupi seluruh permukaan.',
+          'Tidak memiliki rusuk.',
+          'Tidak memiliki titik sudut.',
+          'Semua titik pada permukaan berjarak sama (r) dari titik pusat.'
+        ],
+        examples: [
+          { icon: '⚽', name: 'Bola Sepak' },
+          { icon: '🏀', name: 'Bola Basket' },
+          { icon: '🌍', name: 'Globe Dunia' },
+          { icon: '🍊', name: 'Buah Jeruk' }
+        ],
+        calc: (p, piVal, piLabel) => {
+          const r = p.r;
+          const v = (4 / 3) * piVal * Math.pow(r, 3);
+          const l = 4 * piVal * r * r;
+          return {
+            v, l,
+            stepV: `V = 4/3 × ${piLabel} × ${r}³ = 4/3 × ${piLabel} × ${Math.pow(r, 3)} = <strong>${formatNum(v)} cm³</strong>`,
+            stepL: `L = 4 × ${piLabel} × ${r}² = 4 × ${piLabel} × ${r * r} = <strong>${formatNum(l)} cm²</strong>`,
+            extra: null
+          };
+        }
+      }
+    };
+
+    const QUIZ_QUESTIONS = [
+      {
+        topic: 'Kubus',
+        q: 'Sebuah kubus memiliki panjang rusuk 6 cm. Berapakah volume kubus tersebut?',
+        options: ['36 cm³', '108 cm³', '216 cm³', '256 cm³'],
+        ans: 2,
+        exp: 'Volume kubus = s × s × s = 6 × 6 × 6 = 216 cm³.'
+      },
+      {
+        topic: 'Unsur Bangun',
+        q: 'Bangun ruang manakah yang memiliki 5 sisi, 8 rusuk, dan 5 titik sudut?',
+        options: ['Kubus', 'Limas Segiempat', 'Kerucut', 'Tabung'],
+        ans: 1,
+        exp: 'Limas segiempat memiliki 1 alas persegi + 4 sisi segitiga (5 sisi), 8 rusuk, dan 5 titik sudut.'
+      },
+      {
+        topic: 'Balok',
+        q: 'Sebuah balok berukuran panjang 10 cm, lebar 4 cm, dan tinggi 5 cm. Berapakah luas permukaannya?',
+        options: ['200 cm²', '220 cm²', '110 cm²', '180 cm²'],
+        ans: 1,
+        exp: 'L = 2 × (p·l + p·t + l·t) = 2 × (40 + 50 + 20) = 2 × 110 = 220 cm².'
+      },
+      {
+        topic: 'Tabung',
+        q: 'Sebuah kaleng berbentuk tabung memiliki jari-jari 7 cm dan tinggi 10 cm (π = 22/7). Berapakah volumenya?',
+        options: ['1.540 cm³', '440 cm³', '770 cm³', '1.450 cm³'],
+        ans: 0,
+        exp: 'V = π × r² × t = (22/7) × 7 × 7 × 10 = 22 × 7 × 10 = 1.540 cm³.'
+      },
+      {
+        topic: 'Kerucut',
+        q: 'Jika jari-jari kerucut 3 cm dan tingginya 4 cm, berapakah panjang garis pelukis (s) kerucut tersebut?',
+        options: ['7 cm', '5 cm', '6 cm', '12 cm'],
+        ans: 1,
+        exp: 'Dengan teorema Pythagoras, s = √(r² + t²) = √(3² + 4²) = √(9 + 16) = √25 = 5 cm.'
+      },
+      {
+        topic: 'Bola',
+        q: 'Berapakah jumlah titik sudut dan rusuk pada bangun ruang bola?',
+        options: ['1 titik sudut dan 1 rusuk', '0 titik sudut dan 1 rusuk', '0 titik sudut dan 0 rusuk', '2 titik sudut dan 0 rusuk'],
+        ans: 2,
+        exp: 'Bola hanya memiliki 1 sisi lengkung, sehingga tidak memiliki rusuk (0) maupun titik sudut (0).'
+      },
+      {
+        topic: 'Kubus',
+        q: 'Jika luas permukaan sebuah kubus adalah 150 cm², berapakah panjang rusuk kubus tersebut?',
+        options: ['5 cm', '6 cm', '10 cm', '25 cm'],
+        ans: 0,
+        exp: 'L = 6 × s² → 150 = 6 × s² → s² = 25 → s = √25 = 5 cm.'
+      },
+      {
+        topic: 'Kerucut',
+        q: 'Sebuah kerucut memiliki luas alas 60 cm² dan tinggi 9 cm. Berapakah volumenya?',
+        options: ['540 cm³', '270 cm³', '180 cm³', '120 cm³'],
+        ans: 2,
+        exp: 'Volume kerucut = ⅓ × Luas Alas × t = ⅓ × 60 × 9 = 20 × 9 = 180 cm³.'
+      }
+    ];
+
+    // ==========================================
+    // STATE
+    // ==========================================
+    let currentTab = 'explore';
+    let currentShapeId = 'kubus';
+    let currentParams = {};
+    let viewMode = 'solid'; // 'solid' | 'xray' | 'wireframe'
+    let autoRotate = true;
+
+    // Quiz State
+    let quizIdx = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    // Three.js Variables
+    let scene, camera, renderer, currentMeshGroup;
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let spherical = { radius: 8.5, theta: Math.PI / 4, phi: Math.PI / 3 };
+
+    function formatNum(n) {
+      if (Number.isInteger(n)) return n.toLocaleString('id-ID');
+      return Number(n.toFixed(2)).toLocaleString('id-ID');
+    }
+
+    function getPi() {
+      const sel = document.getElementById('pi-select').value;
+      if (sel === '22/7') return { val: 22 / 7, label: '22/7' };
+      return { val: 3.14, label: '3,14' };
+    }
+
+    // ==========================================
+    // THREE.JS SETUP & MESH BUILDER
+    // ==========================================
+    function initThree() {
+      const container = document.getElementById('three-container');
+      const w = container.clientWidth || 600;
+      const h = container.clientHeight || 380;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      updateCameraPos();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.insertBefore(renderer.domElement, container.firstChild);
+
+      // Lights
+      const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambient);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight1.position.set(6, 10, 7);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xa5b4fc, 0.4);
+      dirLight2.position.set(-6, -4, -5);
+      scene.add(dirLight2);
+
+      // Subtle grid floor
+      const grid = new THREE.GridHelper(12, 12, 0x334155, 0x1e293b);
+      grid.position.y = -2.2;
+      scene.add(grid);
+
+      // Pointer / Touch Controls
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        spherical.theta -= dx * 0.01;
+        spherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, spherical.phi - dy * 0.01));
+        updateCameraPos();
+      });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        spherical.radius = Math.max(4, Math.min(18, spherical.radius + e.deltaY * 0.005));
+        updateCameraPos();
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!container || !renderer) return;
+        const nw = container.clientWidth;
+        const nh = container.clientHeight;
+        if (nw > 0 && nh > 0) {
+          camera.aspect = nw / nh;
+          camera.updateProjectionMatrix();
+          renderer.setSize(nw, nh);
+        }
+      });
+
+      animateThree();
+    }
+
+    function updateCameraPos() {
+      if (!camera) return;
+      const { radius, theta, phi } = spherical;
+      camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
+      camera.position.y = radius * Math.cos(phi);
+      camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function animateThree() {
+      requestAnimationFrame(animateThree);
+      if (autoRotate && !isDragging && currentMeshGroup) {
+        currentMeshGroup.rotation.y += 0.007;
+      }
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    function build3DShape() {
+      if (!scene) return;
+      if (currentMeshGroup) {
+        scene.remove(currentMeshGroup);
+      }
+      currentMeshGroup = new THREE.Group();
+      const shape = SHAPES[currentShapeId];
+      const p = currentParams;
+
+      // Normalize scale so shape always fits nicely in viewport
+      const scaleFactor = 0.25;
+      let geometry;
+
+      if (currentShapeId === 'kubus') {
+        const s = p.s * scaleFactor;
+        geometry = new THREE.BoxGeometry(s, s, s);
+      } else if (currentShapeId === 'balok') {
+        geometry = new THREE.BoxGeometry(p.p * scaleFactor, p.t * scaleFactor, p.l * scaleFactor);
+      } else if (currentShapeId === 'tabung') {
+        const r = p.r * scaleFactor * 0.85;
+        const t = p.t * scaleFactor * 0.85;
+        geometry = new THREE.CylinderGeometry(r, r, t, 36);
+      } else if (currentShapeId === 'kerucut') {
+        const r = p.r * scaleFactor * 0.85;
+        const t = p.t * scaleFactor * 0.85;
+        geometry = new THREE.ConeGeometry(r, t, 36);
+      } else if (currentShapeId === 'limas') {
+        const s = p.s * scaleFactor;
+        const t = p.t * scaleFactor;
+        const radius = (s * Math.SQRT2) / 2;
+        geometry = new THREE.ConeGeometry(radius, t, 4);
+        geometry.rotateY(Math.PI / 4);
+      } else if (currentShapeId === 'bola') {
+        const r = p.r * scaleFactor * 0.85;
+        geometry = new THREE.SphereGeometry(r, 32, 24);
+      }
+
+      if (viewMode === 'solid') {
+        const mat = new THREE.MeshPhongMaterial({
+          color: shape.color,
+          shininess: 60,
+          transparent: true,
+          opacity: 0.92
+        });
+        const mesh = new THREE.Mesh(geometry, mat);
+        currentMeshGroup.add(mesh);
+
+        const edgesGeo = new THREE.EdgesGeometry(geometry, 25);
+        const edgesMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+        currentMeshGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
+      } else if (viewMode === 'xray') {
+        const mat = new THREE.MeshPhongMaterial({
+          color: shape.color,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geometry, mat);
+        currentMeshGroup.add(mesh);
+
+        const edgesGeo = new THREE.EdgesGeometry(geometry, 15);
+        const edgesMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, opacity: 0.95, transparent: true });
+        currentMeshGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
+      } else {
+        // wireframe
+        const wireMat = new THREE.MeshBasicMaterial({
+          color: shape.color,
+          wireframe: true
+        });
+        currentMeshGroup.add(new THREE.Mesh(geometry, wireMat));
+      }
+
+      scene.add(currentMeshGroup);
+    }
+
+    // ==========================================
+    // JARING-JARING SVG BUILDER
+    // ==========================================
+    function renderNetSVG() {
+      const container = document.getElementById('net-svg-container');
+      const badge = document.getElementById('net-part-badge');
+      badge.textContent = 'Klik atau arahkan ke bagian jaring-jaring';
+
+      let svg = '';
+      if (currentShapeId === 'kubus') {
+        svg = `
+          <svg viewBox="0 0 360 260" class="w-full h-full max-h-80">
+            <g transform="translate(60,20)" stroke="#312e81" stroke-width="2">
+              <rect x="60" y="0" width="55" height="55" fill="#c7d2fe" class="net-part" data-part="Sisi Atas (Tutup) — Persegi (s × s)" />
+              <rect x="5" y="55" width="55" height="55" fill="#a5b4fc" class="net-part" data-part="Sisi Kiri — Persegi (s × s)" />
+              <rect x="60" y="55" width="55" height="55" fill="#818cf8" class="net-part" data-part="Sisi Belakang — Persegi (s × s)" />
+              <rect x="115" y="55" width="55" height="55" fill="#a5b4fc" class="net-part" data-part="Sisi Kanan — Persegi (s × s)" />
+              <rect x="60" y="110" width="55" height="55" fill="#6366f1" class="net-part" data-part="Sisi Alas — Persegi (s × s)" />
+              <rect x="60" y="165" width="55" height="55" fill="#818cf8" class="net-part" data-part="Sisi Depan — Persegi (s × s)" />
+            </g>
+          </svg>`;
+      } else if (currentShapeId === 'balok') {
+        svg = `
+          <svg viewBox="0 0 380 260" class="w-full h-full max-h-80">
+            <g transform="translate(45,15)" stroke="#0c4a6e" stroke-width="2">
+              <rect x="70" y="0" width="90" height="50" fill="#bae6fd" class="net-part" data-part="Sisi Tutup (p × l)" />
+              <rect x="20" y="50" width="50" height="65" fill="#7dd3fc" class="net-part" data-part="Sisi Samping Kiri (l × t)" />
+              <rect x="70" y="50" width="90" height="65" fill="#38bdf8" class="net-part" data-part="Sisi Belakang (p × t)" />
+              <rect x="160" y="50" width="50" height="65" fill="#7dd3fc" class="net-part" data-part="Sisi Samping Kanan (l × t)" />
+              <rect x="70" y="115" width="90" height="50" fill="#0284c7" class="net-part" data-part="Sisi Alas (p × l)" />
+              <rect x="70" y="165" width="90" height="65" fill="#38bdf8" class="net-part" data-part="Sisi Depan (p × t)" />
+            </g>
+          </svg>`;
+      } else if (currentShapeId === 'tabung') {
+        svg = `
+          <svg viewBox="0 0 360 260" class="w-full h-full max-h-80">
+            <g stroke="#064e3b" stroke-width="2">
+              <circle cx="180" cy="48" r="34" fill="#a7f3d0" class="net-part" data-part="Tutup Tabung — Lingkaran (π × r²)" />
+              <rect x="70" y="88" width="220" height="84" rx="2" fill="#34d399" class="net-part" data-part="Selimut Tabung — Persegi Panjang (2πr × t)" />
+              <circle cx="180" cy="212" r="34" fill="#10b981" class="net-part" data-part="Alas Tabung — Lingkaran (π × r²)" />
+              <text x="180" y="135" text-anchor="middle" fill="#064e3b" font-size="13" font-weight="bold" stroke="none" pointer-events="none">Selimut (Keliling × t)</text>
+            </g>
+          </svg>`;
+      } else if (currentShapeId === 'kerucut') {
+        svg = `
+          <svg viewBox="0 0 360 260" class="w-full h-full max-h-80">
+            <g stroke="#78350f" stroke-width="2">
+              <path d="M 180 30 L 95 140 A 130 130 0 0 0 265 140 Z" fill="#fcd34d" class="net-part" data-part="Selimut Kerucut — Juring Lingkaran (π × r × s)" />
+              <circle cx="180" cy="204" r="38" fill="#f59e0b" class="net-part" data-part="Alas Kerucut — Lingkaran (π × r²)" />
+              <text x="180" y="115" text-anchor="middle" fill="#78350f" font-size="12" font-weight="bold" stroke="none" pointer-events="none">Selimut Kerucut</text>
+            </g>
+          </svg>`;
+      } else if (currentShapeId === 'limas') {
+        svg = `
+          <svg viewBox="0 0 360 260" class="w-full h-full max-h-80">
+            <g stroke="#831843" stroke-width="2">
+              <rect x="140" y="90" width="80" height="80" fill="#ec4899" class="net-part" data-part="Alas Limas — Persegi (s × s)" />
+              <polygon points="140,90 220,90 180,22" fill="#f9a8d4" class="net-part" data-part="Sisi Tegak Atas — Segitiga Sama Kaki" />
+              <polygon points="140,170 220,170 180,238" fill="#f9a8d4" class="net-part" data-part="Sisi Tegak Bawah — Segitiga Sama Kaki" />
+              <polygon points="140,90 140,170 72,130" fill="#f472b6" class="net-part" data-part="Sisi Tegak Kiri — Segitiga Sama Kaki" />
+              <polygon points="220,90 220,170 288,130" fill="#f472b6" class="net-part" data-part="Sisi Tegak Kanan — Segitiga Sama Kaki" />
+            </g>
+          </svg>`;
+      } else {
+        svg = `
+          <svg viewBox="0 0 360 260" class="w-full h-full max-h-80">
+            <g stroke="#4c1d95" stroke-width="2">
+              <circle cx="180" cy="130" r="82" fill="#ddd6fe" class="net-part" data-part="Kulit Bola — 1 Sisi Lengkung Utuh (4 × π × r²)" />
+              <ellipse cx="180" cy="130" rx="82" ry="26" fill="none" stroke="#6d28d9" stroke-dasharray="5,4" />
+              <line x1="180" y1="130" x2="262" y2="130" stroke="#4c1d95" stroke-width="2.5" />
+              <circle cx="180" cy="130" r="4" fill="#4c1d95" />
+              <text x="220" y="122" text-anchor="middle" fill="#4c1d95" font-size="13" font-weight="bold" stroke="none" pointer-events="none">r</text>
+              <text x="180" y="236" text-anchor="middle" fill="#5b21b6" font-size="12" font-weight="600" stroke="none" pointer-events="none">Bola tidak memiliki jaring-jaring datar sempurna</text>
+            </g>
+          </svg>`;
+      }
+
+      container.innerHTML = svg;
+      container.querySelectorAll('.net-part').forEach((el) => {
+        el.addEventListener('mouseenter', () => {
+          badge.textContent = el.getAttribute('data-part');
+        });
+        el.addEventListener('click', () => {
+          badge.textContent = el.getAttribute('data-part');
+        });
+      });
+    }
+
+    // ==========================================
+    // UI RENDERERS
+    // ==========================================
+    function renderShapePills() {
+      const container = document.getElementById('shape-pills');
+      container.innerHTML = Object.values(SHAPES).map((s) => {
+        const active = s.id === currentShapeId;
+        return `
+          <button type="button" data-shape="${s.id}"
+            class="shape-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap border ${
+              active
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+            ${s.name}
+          </button>`;
+      }).join('');
+
+      container.querySelectorAll('.shape-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectShape(btn.getAttribute('data-shape'));
+        });
+      });
+    }
+
+    function selectShape(id) {
+      currentShapeId = id;
+      const shape = SHAPES[id];
+      currentParams = {};
+      shape.params.forEach((p) => { currentParams[p.key] = p.val; });
+
+      renderShapePills();
+
+      // Update Explorer Header & Stats
+      document.getElementById('shape-category-badge').textContent = shape.category;
+      document.getElementById('shape-title').textContent = shape.name;
+      document.getElementById('stat-faces').textContent = shape.faces;
+      document.getElementById('stat-edges').textContent = shape.edges;
+      document.getElementById('stat-vertices').textContent = shape.vertices;
+
+      document.getElementById('formula-volume').textContent = shape.formulaV;
+      document.getElementById('formula-area').textContent = shape.formulaL;
+
+      const piWrap = document.getElementById('pi-selector-wrap');
+      if (shape.usesPi) {
+        piWrap.classList.remove('hidden');
+        piWrap.classList.add('flex');
+      } else {
+        piWrap.classList.add('hidden');
+        piWrap.classList.remove('flex');
+      }
+
+      renderSliders();
+      updateCalculations();
+      build3DShape();
+
+      // Update Nets & Properties Tab
+      document.getElementById('net-title').textContent = `Jaring-Jaring ${shape.name}`;
+      document.getElementById('shape-desc').textContent = shape.desc;
+      document.getElementById('shape-properties').innerHTML = shape.properties.map((prop) => `
+        <li class="flex items-start gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+          <span>${prop}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('shape-examples').innerHTML = shape.examples.map((ex) => `
+        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <span class="text-xl">${ex.icon}</span>
+          <span class="text-xs font-semibold text-slate-700">${ex.name}</span>
+        </div>
+      `).join('');
+
+      renderNetSVG();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSliders() {
+      const shape = SHAPES[currentShapeId];
+      const container = document.getElementById('sliders-container');
+      container.innerHTML = shape.params.map((p) => `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold">
+            <label for="slider-${p.key}" class="text-slate-700">${p.label}</label>
+            <span id="val-${p.key}" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold">${currentParams[p.key]} cm</span>
+          </div>
+          <input type="range" id="slider-${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${currentParams[p.key]}"
+            class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" />
+        </div>
+      `).join('');
+
+      shape.params.forEach((p) => {
+        const input = document.getElementById(`slider-${p.key}`);
+        input.addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          currentParams[p.key] = val;
+          document.getElementById(`val-${p.key}`).textContent = `${val} cm`;
+          updateCalculations();
+          build3DShape();
+        });
+      });
+    }
+
+    function updateCalculations() {
+      const shape = SHAPES[currentShapeId];
+      const pi = getPi();
+      const res = shape.calc(currentParams, pi.val, pi.label);
+
+      document.getElementById('res-volume').textContent = `${formatNum(res.v)} cm³`;
+      document.getElementById('res-area').textContent = `${formatNum(res.l)} cm²`;
+      document.getElementById('step-volume').innerHTML = res.stepV;
+      document.getElementById('step-area').innerHTML = res.stepL;
+
+      const extraEl = document.getElementById('derived-info');
+      if (res.extra) {
+        extraEl.innerHTML = res.extra;
+        extraEl.classList.remove('hidden');
+      } else {
+        extraEl.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // QUIZ LOGIC
+    // ==========================================
+    function renderQuizQuestion() {
+      const q = QUIZ_QUESTIONS[quizIdx];
+      quizAnswered = false;
+
+      document.getElementById('quiz-active').classList.remove('hidden');
+      document.getElementById('quiz-result').classList.add('hidden');
+      document.getElementById('quiz-feedback').classList.add('hidden');
+      document.getElementById('btn-next-q').classList.add('hidden');
+      document.getElementById('btn-next-q').classList.remove('inline-flex');
+
+      document.getElementById('quiz-q-num').textContent = `Soal ${quizIdx + 1} dari ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quiz-q-topic').textContent = q.topic;
+      document.getElementById('quiz-question').textContent = q.q;
+      document.getElementById('quiz-progress').style.width = `${((quizIdx + 1) / QUIZ_QUESTIONS.length) * 100}%`;
+      document.getElementById('quiz-score-badge').textContent = `${quizScore} / ${QUIZ_QUESTIONS.length}`;
+
+      const optContainer = document.getElementById('quiz-options');
+      const letters = ['A', 'B', 'C', 'D'];
+      optContainer.innerHTML = q.options.map((opt, idx) => `
+        <button type="button" data-idx="${idx}"
+          class="quiz-opt-btn w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center gap-3 text-sm font-medium text-slate-800">
+          <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span>${opt}</span>
+        </button>
+      `).join('');
+
+      optContainer.querySelectorAll('.quiz-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => handleQuizAnswer(Number(btn.getAttribute('data-idx'))));
+      });
+    }
+
+    function handleQuizAnswer(selectedIdx) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+
+      const q = QUIZ_QUESTIONS[quizIdx];
+      const isCorrect = selectedIdx === q.ans;
+      if (isCorrect) quizScore++;
+
+      document.getElementById('quiz-score-badge').textContent = `${quizScore} / ${QUIZ_QUESTIONS.length}`;
+
+      const btns = document.querySelectorAll('.quiz-opt-btn');
+      btns.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:border-indigo-300', 'hover:bg-indigo-50/40');
+        if (idx === q.ans) {
+          btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900');
+          btn.querySelector('span:first-child').classList.add('bg-emerald-500', 'text-white');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+          btn.querySelector('span:first-child').classList.add('bg-rose-500', 'text-white');
+        } else {
+          btn.classList.add('opacity-60');
+        }
+      });
+
+      const fb = document.getElementById('quiz-feedback');
+      const fbTitle = document.getElementById('quiz-feedback-title');
+      const fbExp = document.getElementById('quiz-feedback-exp');
+
+      fb.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-900', 'border-emerald-200', 'bg-rose-50', 'text-rose-900', 'border-rose-200');
+      if (isCorrect) {
+        fb.classList.add('bg-emerald-50', 'text-emerald-900', 'border', 'border-emerald-200');
+        fbTitle.innerHTML = '✅ Jawaban Benar!';
+      } else {
+        fb.classList.add('bg-rose-50', 'text-rose-900', 'border', 'border-rose-200');
+        fbTitle.innerHTML = '❌ Kurang Tepat';
+      }
+      fbExp.textContent = q.exp;
+
+      const nextBtn = document.getElementById('btn-next-q');
+      nextBtn.querySelector('span').textContent = quizIdx < QUIZ_QUESTIONS.length - 1 ? 'Soal Berikutnya' : 'Lihat Hasil';
+      nextBtn.classList.remove('hidden');
+      nextBtn.classList.add('inline-flex');
+    }
+
+    function showQuizResult() {
+      document.getElementById('quiz-active').classList.add('hidden');
+      document.getElementById('quiz-result').classList.remove('hidden');
+
+      const pct = Math.round((quizScore / QUIZ_QUESTIONS.length) * 100);
+      document.getElementById('quiz-final-correct').textContent = `${quizScore} / ${QUIZ_QUESTIONS.length}`;
+      document.getElementById('quiz-final-percent').textContent = `${pct}%`;
+
+      const title = document.getElementById('quiz-final-title');
+      const sub = document.getElementById('quiz-final-sub');
+      if (pct >= 75) {
+        title.textContent = 'Luar Biasa! 🎉';
+        sub.textContent = 'Pemahamanmu tentang bangun ruang sudah sangat baik!';
+        if (window.confetti) {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        }
+      } else if (pct >= 50) {
+        title.textContent = 'Bagus! 👍';
+        sub.textContent = 'Terus berlatih dengan eksplorasi 3D agar makin mahir.';
+      } else {
+        title.textContent = 'Tetap Semangat! 💪';
+        sub.textContent = 'Yuk coba eksplorasi rumus dan jaring-jaring lagi, lalu ulangi kuisnya.';
+      }
+    }
+
+    // ==========================================
+    // NAVIGATION & EVENT LISTENERS
+    // ==========================================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.getAttribute('data-tab') === tab;
+        if (isActive) {
+          btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:text-slate-900');
+        } else {
+          btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        }
+      });
+
+      document.getElementById('tab-explore').classList.toggle('hidden', tab !== 'explore');
+      document.getElementById('tab-nets').classList.toggle('hidden', tab !== 'nets');
+      document.getElementById('tab-quiz').classList.toggle('hidden', tab !== 'quiz');
+      document.getElementById('shape-selector-bar').classList.toggle('hidden', tab === 'quiz');
+
+      if (tab === 'explore' && renderer) {
+        setTimeout(() => {
+          const c = document.getElementById('three-container');
+          if (c.clientWidth > 0 && c.clientHeight > 0) {
+            camera.aspect = c.clientWidth / c.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(c.clientWidth, c.clientHeight);
+          }
+        }, 50);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Tab buttons
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      // Pi selector
+      document.getElementById('pi-select').addEventListener('change', updateCalculations);
+
+      // 3D Controls
+      document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+        autoRotate = !autoRotate;
+        const btn = e.currentTarget;
+        if (autoRotate) {
+          btn.classList.add('border-indigo-200', 'bg-indigo-50', 'text-indigo-700');
+          btn.classList.remove('border-slate-200', 'bg-white', 'text-slate-600');
+        } else {
+          btn.classList.remove('border-indigo-200', 'bg-indigo-50', 'text-indigo-700');
+          btn.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
+        }
+      });
+
+      document.getElementById('btn-viewmode').addEventListener('click', () => {
+        const modes = ['solid', 'xray', 'wireframe'];
+        const labels = { solid: 'Solid', xray: 'Transparan', wireframe: 'Kerangka' };
+        const nextIdx = (modes.indexOf(viewMode) + 1) % modes.length;
+        viewMode = modes[nextIdx];
+        document.getElementById('viewmode-label').textContent = labels[viewMode];
+        build3DShape();
+      });
+
+      document.getElementById('btn-resetcam').addEventListener('click', () => {
+        spherical = { radius: 8.5, theta: Math.PI / 4, phi: Math.PI / 3 };
+        if (currentMeshGroup) currentMeshGroup.rotation.set(0, 0, 0);
+        updateCameraPos();
+      });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        spherical.radius = Math.max(4, spherical.radius - 1.2);
+        updateCameraPos();
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        spherical.radius = Math.min(18, spherical.radius + 1.2);
+        updateCameraPos();
+      });
+
+      // Quiz Controls
+      document.getElementById('btn-next-q').addEventListener('click', () => {
+        if (quizIdx < QUIZ_QUESTIONS.length - 1) {
+          quizIdx++;
+          renderQuizQuestion();
+        } else {
+          showQuizResult();
+        }
+      });
+
+      document.getElementById('btn-restart-quiz').addEventListener('click', () => {
+        quizIdx = 0;
+        quizScore = 0;
+        renderQuizQuestion();
+      });
+
+      // Init
+      initThree();
+      selectShape('kubus');
+      renderQuizQuestion();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
